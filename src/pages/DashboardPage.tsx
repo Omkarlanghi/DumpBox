@@ -1,23 +1,15 @@
 import { useEffect, useState } from "react";
 import { getAllItems } from "../db/itemRepository";
 import type { DumpBoxItem } from "../types/item";
+import { isItemForgotten } from "../utils/forgotten";
+import DailyReviewModal from "../components/DailyReviewModal";
 
 const FORGOTTEN_DAYS = 7;
-
-function daysAgo(dateStr: string): number {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  return diff / (1000 * 60 * 60 * 24);
-}
-
-function isForgotten(item: DumpBoxItem): boolean {
-  if (item.status === "done") return false;
-  const ref = item.lastReviewedAt || item.createdAt;
-  return daysAgo(ref) > FORGOTTEN_DAYS;
-}
 
 export default function DashboardPage() {
   const [items, setItems] = useState<DumpBoxItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showReview, setShowReview] = useState(false);
 
   useEffect(() => {
     getAllItems().then((all) => {
@@ -37,7 +29,7 @@ export default function DashboardPage() {
 
   const todayItems = items.filter((i) => i.status === "today");
   const waitingItems = items.filter((i) => i.status === "waiting");
-  const forgottenItems = items.filter(isForgotten);
+  const forgottenItems = items.filter((i) => isItemForgotten(i, FORGOTTEN_DAYS));
   const recentIdeas = items.filter((i) => i.type === "idea").sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
   const recentNotes = items.filter((i) => i.type === "note" || i.type === "learning").sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
   const recentlyAdded = [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
@@ -62,7 +54,15 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <h2 className="text-2xl font-bold text-gray-800 mb-6">Dashboard</h2>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-2xl font-bold text-gray-800">Dashboard</h2>
+        <button
+          onClick={() => setShowReview(true)}
+          className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700"
+        >
+          Daily Review
+        </button>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Section title="Today's Focus" items={todayItems} empty="Nothing urgent. Enjoy your day." />
@@ -72,6 +72,10 @@ export default function DashboardPage() {
         <Section title="Recent Notes" items={recentNotes} empty="No notes yet." />
         <Section title="Recently Added" items={recentlyAdded} empty="Nothing yet." />
       </div>
+
+      {showReview && (
+        <DailyReviewModal items={items} onClose={() => setShowReview(false)} />
+      )}
     </div>
   );
 }
