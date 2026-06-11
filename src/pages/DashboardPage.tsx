@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getAllItems } from "../db/itemRepository";
 import type { DumpBoxItem } from "../types/item";
 import { isItemForgotten } from "../utils/forgotten";
+import { seedIfEmpty } from "../utils/seed";
 import DailyReviewModal from "../components/DailyReviewModal";
 
 const FORGOTTEN_DAYS = 7;
@@ -12,10 +13,14 @@ export default function DashboardPage() {
   const [showReview, setShowReview] = useState(false);
 
   useEffect(() => {
-    getAllItems().then((all) => {
-      setItems(all);
-      setLoading(false);
+    let cancelled = false;
+    seedIfEmpty().then(() => getAllItems()).then((all) => {
+      if (!cancelled) {
+        setItems(all);
+        setLoading(false);
+      }
     });
+    return () => { cancelled = true; };
   }, []);
 
   if (loading) {
