@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import ItemCard from "../components/ItemCard";
-import { createItem } from "../db/itemRepository";
+import { createItem, getAllItems } from "../db/itemRepository";
 import { db } from "../db/db";
 import { aiOrganize } from "../ai/aiOrganize";
+import { findDuplicates } from "../utils/duplicate";
 import type { DumpBoxItem } from "../types/item";
+import type { DuplicateWarning } from "../utils/duplicate";
 
 const DEFAULT_OLLAMA_URL = "http://localhost:11434";
 const DEFAULT_OLLAMA_MODEL = "qwen3:4b";
@@ -16,6 +18,7 @@ export default function CapturePage() {
   const [usedAi, setUsedAi] = useState(false);
   const [ollamaUrl, setOllamaUrl] = useState(DEFAULT_OLLAMA_URL);
   const [ollamaModel, setOllamaModel] = useState(DEFAULT_OLLAMA_MODEL);
+  const [duplicates, setDuplicates] = useState<DuplicateWarning[]>([]);
 
   useEffect(() => {
     db.settings.get("settings").then((s) => {
@@ -45,13 +48,22 @@ export default function CapturePage() {
     setPreviews(previews.filter((_, i) => i !== index));
   };
 
-  const handleSaveAll = async () => {
+  const handleSaveAll = async (skipDupCheck = false) => {
+    if (!skipDupCheck) {
+      const existing = await getAllItems();
+      const found = await findDuplicates(previews, existing);
+      if (found.length > 0) {
+        setDuplicates(found);
+        return;
+      }
+    }
     setSaving(true);
     for (const item of previews) {
       await createItem(item);
     }
     setInput("");
     setPreviews([]);
+    setDuplicates([]);
     setSaving(false);
   };
 
@@ -110,16 +122,44 @@ export default function CapturePage() {
               />
             ))}
           </div>
+          {duplicates.length > 0 && (
+            <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+              <p className="text-sm font-medium text-amber-800 mb-1">
+                {duplicates.length} similar item{duplicates.length > 1 ? "s" : ""} already {duplicates.length > 1 ? "exist" : "exists"}
+              </p>
+              <ul className="text-xs text-amber-700 space-y-1 mb-2">
+                {duplicates.map((d, i) => (
+                  <li key={i}>
+                    "{d.newItem.title}" → similar to "{d.existingItem.title}"
+                  </li>
+                ))}
+              </ul>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleSaveAll(true)}
+                  className="px-3 py-1 bg-amber-600 text-white text-xs rounded hover:bg-amber-700"
+                >
+                  Save Anyway
+                </button>
+                <button
+                  onClick={() => setDuplicates([])}
+                  className="px-3 py-1 bg-white text-amber-700 text-xs border border-amber-300 rounded hover:bg-amber-50"
+                >
+                  Review
+                </button>
+              </div>
+            </div>
+          )}
           <div className="flex gap-2">
             <button
-              onClick={handleSaveAll}
+              onClick={() => handleSaveAll()}
               disabled={saving}
               className="px-6 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 disabled:opacity-40"
             >
               {saving ? "Saving..." : `Save All (${previews.length})`}
             </button>
             <button
-              onClick={() => setPreviews([])}
+              onClick={() => { setPreviews([]); setDuplicates([]); }}
               className="px-4 py-2 bg-gray-100 text-gray-600 text-sm font-medium rounded-lg hover:bg-gray-200"
             >
               Cancel
