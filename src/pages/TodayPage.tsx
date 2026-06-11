@@ -1,10 +1,12 @@
-import EmptyState from "../components/EmptyState";
+import ItemListView from "../components/ItemListView";
 
 export default function TodayPage() {
   return (
-    <div>
-      <h2 className="text-2xl font-bold text-gray-800 mb-6">Today</h2>
-      <EmptyState title="Nothing for today" description="Items marked as today will appear here." />
-    </div>
+    <ItemListView
+      title="Today"
+      filter={{ status: "today" }}
+      emptyTitle="Nothing for today"
+      emptyDescription="Items marked as today will appear here."
+    />
   );
 }
