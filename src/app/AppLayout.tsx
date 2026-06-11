@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Sidebar from "./Sidebar";
 import type { Page } from "./Sidebar";
 import FloatingCaptureButton from "../components/FloatingCaptureButton";
+import NudgeSystem from "../components/NudgeSystem";
 
 interface AppLayoutProps {
   currentPage: Page;
@@ -16,6 +17,7 @@ export default function AppLayout({ currentPage, onNavigate, children }: AppLayo
       <main className="flex-1 overflow-y-auto p-8">
         {children}
       </main>
+      <NudgeSystem />
       <FloatingCaptureButton onNavigate={(p) => onNavigate(p as Page)} />
     </div>
   );

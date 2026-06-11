@@ -4,6 +4,7 @@ import { db } from "../db/db";
 import { aiOrganize } from "../ai/aiOrganize";
 import { findDuplicates } from "../utils/duplicate";
 import type { DumpBoxItem } from "../types/item";
+import { useNudgeCount } from "./NudgeSystem";
 
 interface FloatingCaptureButtonProps {
   onNavigate?: (page: string) => void;
@@ -15,6 +16,7 @@ const DEFAULT_OLLAMA_MODEL = "qwen3:4b";
 export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureButtonProps) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
+  const nudgeCount = useNudgeCount();
   const [previews, setPreviews] = useState<DumpBoxItem[]>([]);
   const [organizing, setOrganizing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -79,6 +81,11 @@ export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureBut
         className="fixed bottom-6 right-6 w-14 h-14 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700 z-30 flex items-center justify-center text-2xl"
       >
         +
+        {nudgeCount > 0 && (
+          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full min-w-[20px] h-5 flex items-center justify-center px-1">
+            {nudgeCount}
+          </span>
+        )}
       </button>
 
       {open && (
