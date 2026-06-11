@@ -1,0 +1,164 @@
+import { useEffect, useState } from "react";
+import { createItem, getAllItems } from "../db/itemRepository";
+import { db } from "../db/db";
+import { aiOrganize } from "../ai/aiOrganize";
+import { findDuplicates } from "../utils/duplicate";
+import type { DumpBoxItem } from "../types/item";
+
+interface FloatingCaptureButtonProps {
+  onNavigate?: (page: string) => void;
+}
+
+const DEFAULT_OLLAMA_URL = "http://localhost:11434";
+const DEFAULT_OLLAMA_MODEL = "qwen3:4b";
+
+export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureButtonProps) {
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [previews, setPreviews] = useState<DumpBoxItem[]>([]);
+  const [organizing, setOrganizing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [usedAi, setUsedAi] = useState(false);
+  const [duplicates, setDuplicates] = useState<{ newItem: DumpBoxItem; existingItem: DumpBoxItem }[]>([]);
+  const [ollamaUrl, setOllamaUrl] = useState(DEFAULT_OLLAMA_URL);
+  const [ollamaModel, setOllamaModel] = useState(DEFAULT_OLLAMA_MODEL);
+
+  useEffect(() => {
+    db.settings.get("settings").then((s) => {
+      if (s) {
+        setOllamaUrl(s.ollamaBaseUrl);
+        setOllamaModel(s.ollamaModel);
+      }
+    });
+  }, []);
+
+  const handleOrganize = async () => {
+    if (!input.trim()) return;
+    setOrganizing(true);
+    const result = await aiOrganize(input, ollamaUrl, ollamaModel);
+    setPreviews(result.items);
+    setUsedAi(result.usedAi);
+    setOrganizing(false);
+  };
+
+  const handleSaveAll = async (skipDupCheck = false) => {
+    if (!skipDupCheck) {
+      const existing = await getAllItems();
+      const found = await findDuplicates(previews, existing);
+      if (found.length > 0) {
+        setDuplicates(found);
+        return;
+      }
+    }
+    setSaving(true);
+    for (const item of previews) {
+      await createItem(item);
+    }
+    setInput("");
+    setPreviews([]);
+    setDuplicates([]);
+    setSaving(false);
+    setOpen(false);
+  };
+
+  const handleClose = () => {
+    setOpen(false);
+    setInput("");
+    setPreviews([]);
+    setDuplicates([]);
+  };
+
+  return (
+    <>
+      {open && (
+        <div className="fixed inset-0 bg-black/40 z-40" onClick={handleClose} />
+      )}
+
+      <button
+        onClick={() => setOpen(true)}
+        className="fixed bottom-6 right-6 w-14 h-14 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700 z-30 flex items-center justify-center text-2xl"
+      >
+        +
+      </button>
+
+      {open && (
+        <div className="fixed bottom-24 right-6 w-96 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 max-h-[70vh] flex flex-col">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+            <h3 className="text-sm font-semibold text-gray-700">Quick Capture</h3>
+            <div className="flex gap-1">
+              {onNavigate && (
+                <>
+                  <button onClick={() => { handleClose(); onNavigate("today"); }} className="px-2 py-1 text-xs text-indigo-600 hover:bg-indigo-50 rounded">Today</button>
+                  <button onClick={() => { handleClose(); onNavigate("search"); }} className="px-2 py-1 text-xs text-indigo-600 hover:bg-indigo-50 rounded">Search</button>
+                </>
+              )}
+              <button onClick={handleClose} className="text-gray-400 hover:text-gray-600 text-sm ml-2">✕</button>
+            </div>
+          </div>
+
+          <div className="p-4 overflow-y-auto flex-1">
+            {previews.length === 0 ? (
+              <>
+                <textarea
+                  className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:border-blue-400 resize-none"
+                  rows={4}
+                  placeholder="Dump anything..."
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                />
+                <div className="flex gap-2 mt-2">
+                  <button
+                    onClick={handleOrganize}
+                    disabled={!input.trim() || organizing}
+                    className="flex-1 px-3 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-40"
+                  >
+                    {organizing ? "..." : "Organize"}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-xs text-gray-500">{previews.length} item{previews.length > 1 ? "s" : ""}</span>
+                  <span className={`text-xs px-1.5 py-0.5 rounded ${usedAi ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-500"}`}>
+                    {usedAi ? "AI" : "Mock"}
+                  </span>
+                </div>
+                {duplicates.length > 0 && (
+                  <div className="p-2 bg-amber-50 border border-amber-200 rounded text-xs text-amber-800 mb-2">
+                    {duplicates.length} duplicate{duplicates.length > 1 ? "s" : ""} found
+                    <div className="flex gap-2 mt-1">
+                      <button onClick={() => handleSaveAll(true)} className="px-2 py-0.5 bg-amber-600 text-white rounded text-xs">Save Anyway</button>
+                      <button onClick={() => setDuplicates([])} className="px-2 py-0.5 border border-amber-300 rounded text-xs">Review</button>
+                    </div>
+                  </div>
+                )}
+                {previews.map((item, i) => (
+                  <div key={i} className="p-2 bg-gray-50 rounded text-xs text-gray-700 border border-gray-100">
+                    <span className="font-medium">{item.title}</span>
+                    <span className="text-gray-400 ml-1">({item.type}/{item.status})</span>
+                  </div>
+                ))}
+                <div className="flex gap-2 mt-3">
+                  <button
+                    onClick={() => handleSaveAll()}
+                    disabled={saving}
+                    className="flex-1 px-3 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700 disabled:opacity-40"
+                  >
+                    {saving ? "..." : "Save"}
+                  </button>
+                  <button
+                    onClick={() => { setPreviews([]); setInput(""); setDuplicates([]); }}
+                    className="px-3 py-2 bg-gray-100 text-gray-600 text-sm rounded-lg hover:bg-gray-200"
+                  >
+                    Back
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
