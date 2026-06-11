@@ -1,18 +1,38 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ItemCard from "../components/ItemCard";
-import { mockParser } from "../ai/mockParser";
 import { createItem } from "../db/itemRepository";
+import { db } from "../db/db";
+import { aiOrganize } from "../ai/aiOrganize";
 import type { DumpBoxItem } from "../types/item";
+
+const DEFAULT_OLLAMA_URL = "http://localhost:11434";
+const DEFAULT_OLLAMA_MODEL = "qwen3:4b";
 
 export default function CapturePage() {
   const [input, setInput] = useState("");
   const [previews, setPreviews] = useState<DumpBoxItem[]>([]);
   const [saving, setSaving] = useState(false);
+  const [organizing, setOrganizing] = useState(false);
+  const [usedAi, setUsedAi] = useState(false);
+  const [ollamaUrl, setOllamaUrl] = useState(DEFAULT_OLLAMA_URL);
+  const [ollamaModel, setOllamaModel] = useState(DEFAULT_OLLAMA_MODEL);
 
-  const handleOrganize = () => {
+  useEffect(() => {
+    db.settings.get("settings").then((s) => {
+      if (s) {
+        setOllamaUrl(s.ollamaBaseUrl);
+        setOllamaModel(s.ollamaModel);
+      }
+    });
+  }, []);
+
+  const handleOrganize = async () => {
     if (!input.trim()) return;
-    const items = mockParser(input);
-    setPreviews(items);
+    setOrganizing(true);
+    const result = await aiOrganize(input, ollamaUrl, ollamaModel);
+    setPreviews(result.items);
+    setUsedAi(result.usedAi);
+    setOrganizing(false);
   };
 
   const handleItemChange = (index: number, item: DumpBoxItem) => {
@@ -55,10 +75,10 @@ export default function CapturePage() {
         <div className="flex gap-2 mt-2">
           <button
             onClick={handleOrganize}
-            disabled={!input.trim()}
+            disabled={!input.trim() || organizing}
             className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Organize
+            {organizing ? "Organizing..." : "Organize"}
           </button>
           <button
             onClick={handleClear}
@@ -72,9 +92,14 @@ export default function CapturePage() {
 
       {previews.length > 0 && (
         <div>
-          <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">
-            Preview ({previews.length})
-          </h3>
+          <div className="flex items-center gap-2 mb-3">
+            <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">
+              Preview ({previews.length})
+            </h3>
+            <span className={`text-xs font-medium px-2 py-0.5 rounded ${usedAi ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-500"}`}>
+              {usedAi ? "AI" : "Mock"}
+            </span>
+          </div>
           <div className="space-y-3 mb-4">
             {previews.map((item, i) => (
               <ItemCard

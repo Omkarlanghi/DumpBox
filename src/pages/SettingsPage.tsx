@@ -1,11 +1,35 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { db } from "../db/db";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { exportAllData, importReplace, importMerge, clearAllData } from "../db/backupRepository";
 import { downloadFile, readFileAsText } from "../utils/exportFile";
+import type { DumpBoxSettings } from "../types/item";
+
+const DEFAULT_SETTINGS: DumpBoxSettings = {
+  id: "settings",
+  ollamaBaseUrl: "http://localhost:11434",
+  ollamaModel: "qwen3:4b",
+  dailyReviewEnabled: true,
+  dailyReviewHour: 9,
+  forgottenAfterDays: 7,
+  waitingNudgeAfterDays: 3,
+};
 
 export default function SettingsPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [settings, setSettings] = useState<DumpBoxSettings>(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    db.settings.get("settings").then((s) => {
+      if (s) setSettings(s);
+    });
+  }, []);
+
+  const saveSettings = async () => {
+    await db.settings.put(settings);
+    setStatus("Settings saved.");
+  };
 
   const handleExport = async () => {
     try {
@@ -63,6 +87,31 @@ export default function SettingsPage() {
       )}
 
       <div className="space-y-4 max-w-md">
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <h3 className="text-sm font-semibold text-gray-700 mb-3">AI (Ollama)</h3>
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Base URL</label>
+              <input
+                className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-400"
+                value={settings.ollamaBaseUrl}
+                onChange={(e) => setSettings({ ...settings, ollamaBaseUrl: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Model</label>
+              <input
+                className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-400"
+                value={settings.ollamaModel}
+                onChange={(e) => setSettings({ ...settings, ollamaModel: e.target.value })}
+              />
+            </div>
+            <button onClick={saveSettings} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700">
+              Save Settings
+            </button>
+          </div>
+        </div>
+
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <h3 className="text-sm font-semibold text-gray-700 mb-3">Backup</h3>
           <button onClick={handleExport} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700">
