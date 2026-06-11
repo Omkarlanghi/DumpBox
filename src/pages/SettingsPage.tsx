@@ -1,10 +1,105 @@
-import EmptyState from "../components/EmptyState";
+import { useState } from "react";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { exportAllData, importReplace, importMerge, clearAllData } from "../db/backupRepository";
+import { downloadFile, readFileAsText } from "../utils/exportFile";
 
 export default function SettingsPage() {
+  const [status, setStatus] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const handleExport = async () => {
+    try {
+      const data = await exportAllData();
+      const filename = `dumpbox-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      downloadFile(JSON.stringify(data, null, 2), filename);
+      setStatus("Exported successfully.");
+    } catch {
+      setStatus("Export failed.");
+    }
+  };
+
+  const handleImport = async (mode: "replace" | "merge") => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json";
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const text = await readFileAsText(file);
+        const data = JSON.parse(text);
+        if (!data.version || !Array.isArray(data.items)) {
+          setStatus("Invalid backup file.");
+          return;
+        }
+        if (mode === "replace") {
+          await importReplace(data);
+        } else {
+          await importMerge(data);
+        }
+        setStatus("Import successful.");
+      } catch {
+        setStatus("Import failed. Invalid file.");
+      }
+    };
+    input.click();
+  };
+
+  const handleClear = async () => {
+    await clearAllData();
+    setConfirmClear(false);
+    setStatus("All data cleared.");
+  };
+
   return (
     <div>
       <h2 className="text-2xl font-bold text-gray-800 mb-6">Settings</h2>
-      <EmptyState title="Settings" description="Ollama config, export, and import will live here." />
+
+      {status && (
+        <div className="mb-4 px-4 py-2 bg-blue-50 text-blue-700 text-sm rounded-lg">
+          {status}
+          <button onClick={() => setStatus(null)} className="ml-2 text-blue-500 hover:text-blue-700">✕</button>
+        </div>
+      )}
+
+      <div className="space-y-4 max-w-md">
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <h3 className="text-sm font-semibold text-gray-700 mb-3">Backup</h3>
+          <button onClick={handleExport} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700">
+            Export Data
+          </button>
+        </div>
+
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <h3 className="text-sm font-semibold text-gray-700 mb-3">Restore</h3>
+          <div className="flex gap-2">
+            <button onClick={() => handleImport("replace")} className="px-4 py-2 bg-amber-600 text-white text-sm rounded-lg hover:bg-amber-700">
+              Import (Replace)
+            </button>
+            <button onClick={() => handleImport("merge")} className="px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700">
+              Import (Merge)
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-white border border-red-200 rounded-lg p-4">
+          <h3 className="text-sm font-semibold text-red-700 mb-3">Danger Zone</h3>
+          <button onClick={() => setConfirmClear(true)} className="px-4 py-2 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700">
+            Clear All Data
+          </button>
+        </div>
+      </div>
+
+      {confirmClear && (
+        <ConfirmDialog
+          title="Clear All Data"
+          message="This will permanently delete all items, settings, and attachments. This cannot be undone."
+          confirmLabel="DELETE"
+          confirmWord="DELETE"
+          onConfirm={handleClear}
+          onCancel={() => setConfirmClear(false)}
+        />
+      )}
     </div>
   );
 }
