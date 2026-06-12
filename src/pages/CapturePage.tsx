@@ -20,6 +20,7 @@ export default function CapturePage() {
   const [ollamaUrl, setOllamaUrl] = useState(DEFAULT_OLLAMA_URL);
   const [ollamaModel, setOllamaModel] = useState(DEFAULT_OLLAMA_MODEL);
   const [duplicates, setDuplicates] = useState<DuplicateWarning[]>([]);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     db.settings.get("settings").then((s) => {
@@ -76,19 +77,25 @@ export default function CapturePage() {
 
   const handleQuickSave = async () => {
     if (!input.trim()) return;
+    setSaveError(null);
     setSaving(true);
     try {
       const now = new Date().toISOString();
-      await createItem({
-        id: generateId(), type: "note", title: input.trim().slice(0, 80), details: input.trim(),
-        person: "", category: "", status: "later", priority: "low", source: "text",
-        tags: [], relatedPeople: [], relatedTopics: [],
+      const item = {
+        id: generateId(), type: "note" as const, title: input.trim().slice(0, 80), details: input.trim(),
+        person: "", category: "", status: "later" as const, priority: "low" as const, source: "text" as const,
+        tags: [] as string[], relatedPeople: [] as string[], relatedTopics: [] as string[],
         createdAt: now, updatedAt: now,
-      });
+      };
+      await Promise.race([
+        db.items.add(item),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out")), 4000)),
+      ]);
       setInput("");
     } catch (e) {
-      console.error("Quick save failed:", e);
-      alert("Quick save failed.");
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error("Quick save error:", msg);
+      setSaveError("Save failed: " + msg);
     }
     setSaving(false);
   };
@@ -108,8 +115,11 @@ export default function CapturePage() {
           rows={6}
           placeholder="Dump anything… tasks, ideas, bugs, notes, follow-ups, reminders..."
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => { setInput(e.target.value); setSaveError(null); }}
         />
+        {saveError && (
+          <p className="mt-2 text-xs text-red-600">{saveError}</p>
+        )}
         <div className="flex gap-2 mt-2">
           <button
             onClick={handleOrganize}

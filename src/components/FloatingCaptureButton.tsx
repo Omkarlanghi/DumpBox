@@ -85,18 +85,23 @@ export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureBut
     setSaving(true);
     try {
       const now = new Date().toISOString();
-      await createItem({
-        id: generateId(), type: "note", title: input.trim().slice(0, 80), details: input.trim(),
-        person: "", category: "", status: "later", priority: "low", source: "text",
-        tags: [], relatedPeople: [], relatedTopics: [],
+      const item = {
+        id: generateId(), type: "note" as const, title: input.trim().slice(0, 80), details: input.trim(),
+        person: "", category: "", status: "later" as const, priority: "low" as const, source: "text" as const,
+        tags: [] as string[], relatedPeople: [] as string[], relatedTopics: [] as string[],
         createdAt: now, updatedAt: now,
-      });
+      };
+      await Promise.race([
+        db.items.add(item),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out")), 4000)),
+      ]);
       setInput("");
       setOpen(false);
       setRefreshKey((k) => k + 1);
     } catch (e) {
-      console.error("Quick save failed:", e);
-      alert("Quick save failed.");
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error("Quick save error:", msg);
+      alert("Quick save failed: " + msg);
     }
     setSaving(false);
   };
