@@ -1,4 +1,16 @@
-import type { DumpBoxItem } from "../types/item";
+import { useEffect, useState } from "react";
+import { db } from "../db/db";
+import type { DumpBoxItem, DumpBoxSettings } from "../types/item";
+
+const DEFAULT_SETTINGS: DumpBoxSettings = {
+  id: "settings",
+  ollamaBaseUrl: "http://localhost:11434",
+  ollamaModel: "qwen3:4b",
+  dailyReviewEnabled: true,
+  dailyReviewHour: 9,
+  forgottenAfterDays: 7,
+  waitingNudgeAfterDays: 3,
+};
 
 interface DailyReviewModalProps {
   items: DumpBoxItem[];
@@ -6,11 +18,20 @@ interface DailyReviewModalProps {
 }
 
 export default function DailyReviewModal({ items, onClose }: DailyReviewModalProps) {
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    db.settings.get("settings").then((s) => {
+      if (s) setSettings(s);
+    });
+  }, []);
+
   const todayItems = items.filter((i) => i.status === "today");
   const waitingItems = items.filter((i) => i.status === "waiting");
   const highPriority = items.filter((i) => i.priority === "high" && i.status !== "done");
+  const forgottenDays = settings.forgottenAfterDays;
   const forgottenItems = items.filter(
-    (i) => i.status !== "done" && (Date.now() - new Date(i.lastReviewedAt || i.createdAt).getTime()) / (1000 * 60 * 60 * 24) > 7
+    (i) => i.status !== "done" && (Date.now() - new Date(i.lastReviewedAt || i.createdAt).getTime()) / (1000 * 60 * 60 * 24) > forgottenDays
   );
   const recentIdeas = items
     .filter((i) => i.type === "idea")

@@ -3,8 +3,10 @@ import { createItem, getAllItems } from "../db/itemRepository";
 import { db } from "../db/db";
 import { aiOrganize } from "../ai/aiOrganize";
 import { findDuplicates } from "../utils/duplicate";
+import { generateId } from "../utils/id";
 import type { DumpBoxItem } from "../types/item";
 import { useNudgeCount } from "./NudgeSystem";
+import ItemCard from "./ItemCard";
 
 interface FloatingCaptureButtonProps {
   onNavigate?: (page: string) => void;
@@ -16,7 +18,6 @@ const DEFAULT_OLLAMA_MODEL = "qwen3:4b";
 export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureButtonProps) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
-  const nudgeCount = useNudgeCount();
   const [previews, setPreviews] = useState<DumpBoxItem[]>([]);
   const [organizing, setOrganizing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -24,15 +25,24 @@ export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureBut
   const [duplicates, setDuplicates] = useState<{ newItem: DumpBoxItem; existingItem: DumpBoxItem }[]>([]);
   const [ollamaUrl, setOllamaUrl] = useState(DEFAULT_OLLAMA_URL);
   const [ollamaModel, setOllamaModel] = useState(DEFAULT_OLLAMA_MODEL);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const nudgeCount = useNudgeCount(refreshKey);
 
   useEffect(() => {
+    if (!open) return;
     db.settings.get("settings").then((s) => {
       if (s) {
         setOllamaUrl(s.ollamaBaseUrl);
         setOllamaModel(s.ollamaModel);
       }
     });
-  }, []);
+  }, [open]);
+
+  useEffect(() => {
+    setInput("");
+    setPreviews([]);
+    setDuplicates([]);
+  }, [open]);
 
   const handleOrganize = async () => {
     if (!input.trim()) return;
@@ -44,23 +54,61 @@ export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureBut
   };
 
   const handleSaveAll = async (skipDupCheck = false) => {
-    if (!skipDupCheck) {
-      const existing = await getAllItems();
-      const found = await findDuplicates(previews, existing);
-      if (found.length > 0) {
-        setDuplicates(found);
-        return;
-      }
-    }
     setSaving(true);
-    for (const item of previews) {
-      await createItem(item);
+    try {
+      if (!skipDupCheck) {
+        const existing = await getAllItems();
+        const found = await findDuplicates(previews, existing);
+        if (found.length > 0) {
+          setSaving(false);
+          setDuplicates(found);
+          return;
+        }
+      }
+      for (const item of previews) {
+        await createItem(item);
+      }
+      setInput("");
+      setPreviews([]);
+      setDuplicates([]);
+      setOpen(false);
+      setRefreshKey((k) => k + 1);
+    } catch (e) {
+      console.error("Save failed:", e);
+      alert("Failed to save items.");
     }
-    setInput("");
-    setPreviews([]);
-    setDuplicates([]);
     setSaving(false);
-    setOpen(false);
+  };
+
+  const handleQuickSave = async () => {
+    if (!input.trim()) return;
+    setSaving(true);
+    try {
+      const now = new Date().toISOString();
+      await createItem({
+        id: generateId(), type: "note", title: input.trim().slice(0, 80), details: input.trim(),
+        person: "", category: "", status: "later", priority: "low", source: "text",
+        tags: [], relatedPeople: [], relatedTopics: [],
+        createdAt: now, updatedAt: now,
+      });
+      setInput("");
+      setOpen(false);
+      setRefreshKey((k) => k + 1);
+    } catch (e) {
+      console.error("Quick save failed:", e);
+      alert("Quick save failed.");
+    }
+    setSaving(false);
+  };
+
+  const handleItemChange = (index: number, item: DumpBoxItem) => {
+    const next = [...previews];
+    next[index] = item;
+    setPreviews(next);
+  };
+
+  const handleRemove = (index: number) => {
+    setPreviews(previews.filter((_, i) => i !== index));
   };
 
   const handleClose = () => {
@@ -121,6 +169,13 @@ export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureBut
                   >
                     {organizing ? "..." : "Organize"}
                   </button>
+                  <button
+                    onClick={handleQuickSave}
+                    disabled={!input.trim() || saving}
+                    className="px-3 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700 disabled:opacity-40"
+                  >
+                    {saving ? "..." : "Quick Save"}
+                  </button>
                 </div>
               </>
             ) : (
@@ -140,12 +195,16 @@ export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureBut
                     </div>
                   </div>
                 )}
-                {previews.map((item, i) => (
-                  <div key={i} className="p-2 bg-gray-50 rounded text-xs text-gray-700 border border-gray-100">
-                    <span className="font-medium">{item.title}</span>
-                    <span className="text-gray-400 ml-1">({item.type}/{item.status})</span>
-                  </div>
-                ))}
+                <div className="space-y-2">
+                  {previews.map((item, i) => (
+                    <ItemCard
+                      key={i}
+                      item={item}
+                      onChange={(changed) => handleItemChange(i, changed)}
+                      onRemove={() => handleRemove(i)}
+                    />
+                  ))}
+                </div>
                 <div className="flex gap-2 mt-3">
                   <button
                     onClick={() => handleSaveAll()}

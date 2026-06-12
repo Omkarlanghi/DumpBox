@@ -1,8 +1,5 @@
 import type { DumpBoxItem } from "../types/item";
-
-function generateId(): string {
-  return crypto.randomUUID();
-}
+import { generateId } from "../utils/id";
 
 export function mockParser(input: string): DumpBoxItem[] {
   const lines = input.split("\n").filter((l) => l.trim());

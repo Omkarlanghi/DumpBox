@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { db } from "../db/db";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { exportAllData, importReplace, importMerge, clearAllData } from "../db/backupRepository";
@@ -18,7 +18,9 @@ const DEFAULT_SETTINGS: DumpBoxSettings = {
 export default function SettingsPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmImportReplace, setConfirmImportReplace] = useState(false);
   const [settings, setSettings] = useState<DumpBoxSettings>(DEFAULT_SETTINGS);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     db.settings.get("settings").then((s) => {
@@ -42,31 +44,54 @@ export default function SettingsPage() {
     }
   };
 
-  const handleImport = async (mode: "replace" | "merge") => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      try {
-        const text = await readFileAsText(file);
-        const data = JSON.parse(text);
-        if (!data.version || !Array.isArray(data.items)) {
-          setStatus("Invalid backup file.");
-          return;
-        }
-        if (mode === "replace") {
-          await importReplace(data);
-        } else {
-          await importMerge(data);
-        }
-        setStatus("Import successful.");
-      } catch {
-        setStatus("Import failed. Invalid file.");
+  const handleImportClick = (mode: "replace" | "merge") => {
+    if (mode === "replace") {
+      setConfirmImportReplace(true);
+    } else {
+      triggerFileInput("merge");
+    }
+  };
+
+  const triggerFileInput = (mode: "replace" | "merge") => {
+    if (!fileInputRef.current) {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = ".json";
+      input.style.display = "none";
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        await doImport(file, mode);
+      };
+      document.body.appendChild(input);
+      fileInputRef.current = input;
+    } else {
+      fileInputRef.current.onchange = async () => {
+        const file = fileInputRef.current?.files?.[0];
+        if (!file) return;
+        await doImport(file, mode);
+      };
+    }
+    fileInputRef.current.click();
+  };
+
+  const doImport = async (file: File, mode: "replace" | "merge") => {
+    try {
+      const text = await readFileAsText(file);
+      const data = JSON.parse(text);
+      if (!data.version || !Array.isArray(data.items)) {
+        setStatus("Invalid backup file.");
+        return;
       }
-    };
-    input.click();
+      if (mode === "replace") {
+        await importReplace(data);
+      } else {
+        await importMerge(data);
+      }
+      setStatus("Import successful.");
+    } catch {
+      setStatus("Import failed. Invalid file.");
+    }
   };
 
   const handleClear = async () => {
@@ -122,10 +147,10 @@ export default function SettingsPage() {
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <h3 className="text-sm font-semibold text-gray-700 mb-3">Restore</h3>
           <div className="flex gap-2">
-            <button onClick={() => handleImport("replace")} className="px-4 py-2 bg-amber-600 text-white text-sm rounded-lg hover:bg-amber-700">
+            <button onClick={() => handleImportClick("replace")} className="px-4 py-2 bg-amber-600 text-white text-sm rounded-lg hover:bg-amber-700">
               Import (Replace)
             </button>
-            <button onClick={() => handleImport("merge")} className="px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700">
+            <button onClick={() => handleImportClick("merge")} className="px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700">
               Import (Merge)
             </button>
           </div>
@@ -138,6 +163,20 @@ export default function SettingsPage() {
           </button>
         </div>
       </div>
+
+      {confirmImportReplace && (
+        <ConfirmDialog
+          title="Import (Replace)"
+          message="This will replace ALL existing data with the imported backup. This cannot be undone."
+          confirmLabel="Import"
+          confirmWord="IMPORT"
+          onConfirm={() => {
+            setConfirmImportReplace(false);
+            triggerFileInput("replace");
+          }}
+          onCancel={() => setConfirmImportReplace(false)}
+        />
+      )}
 
       {confirmClear && (
         <ConfirmDialog

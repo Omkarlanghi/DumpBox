@@ -1,11 +1,12 @@
 import type { DumpBoxItem } from "../types/item";
 import { createItem } from "../db/itemRepository";
 import { getAllItems } from "../db/itemRepository";
+import { generateId } from "./id";
 
 function makeItem(overrides: Partial<DumpBoxItem>): DumpBoxItem {
   const now = new Date().toISOString();
   return {
-    id: crypto.randomUUID(),
+    id: generateId(),
     type: "task",
     title: "",
     details: "",

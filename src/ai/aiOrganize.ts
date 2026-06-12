@@ -1,6 +1,7 @@
 import { callOllama } from "./ollamaClient";
 import { buildOrganizePrompt } from "./prompts";
 import { mockParser } from "./mockParser";
+import { generateId } from "../utils/id";
 import type { DumpBoxItem } from "../types/item";
 
 function cleanJson(raw: string): string {
@@ -47,7 +48,7 @@ export async function aiOrganize(
 
     const now = new Date().toISOString();
     const items: DumpBoxItem[] = parsed.items.map((item: Record<string, unknown>) => ({
-      id: crypto.randomUUID(),
+      id: generateId(),
       type: item.type as DumpBoxItem["type"],
       title: item.title as string,
       details: item.details as string,

@@ -60,7 +60,7 @@ function shouldShowDailyReview(): boolean {
   }
 }
 
-export function useNudgeCount() {
+export function useNudgeCount(refreshKey?: number) {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
@@ -68,7 +68,7 @@ export function useNudgeCount() {
       const n = items.filter((i) => isForgotten(i) || isWaitingLong(i) || isReminderDue(i) || (i.status === "today" && i.priority === "high")).length;
       setCount(n);
     });
-  }, []);
+  }, [refreshKey]);
 
   return count;
 }
@@ -76,6 +76,14 @@ export function useNudgeCount() {
 export default function NudgeSystem() {
   const [nudge, setNudge] = useState<Nudge | null>(null);
   const [visible, setVisible] = useState(false);
+  const [evalKey, setEvalKey] = useState(0);
+
+  useEffect(() => {
+    if (!visible) return;
+    const handler = () => setEvalKey((k) => k + 1);
+    document.addEventListener("visibilitychange", handler);
+    return () => document.removeEventListener("visibilitychange", handler);
+  }, [visible]);
 
   const showNext = useCallback((nudges: Nudge[]) => {
     const dismissed = getDismissed();
@@ -133,7 +141,7 @@ export default function NudgeSystem() {
         showNext(nudges);
       }
     });
-  }, [showNext]);
+  }, [showNext, evalKey]);
 
   const handleDismiss = () => {
     if (nudge) {

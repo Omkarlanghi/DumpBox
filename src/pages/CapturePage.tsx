@@ -4,6 +4,7 @@ import { createItem, getAllItems } from "../db/itemRepository";
 import { db } from "../db/db";
 import { aiOrganize } from "../ai/aiOrganize";
 import { findDuplicates } from "../utils/duplicate";
+import { generateId } from "../utils/id";
 import type { DumpBoxItem } from "../types/item";
 import type { DuplicateWarning } from "../utils/duplicate";
 
@@ -49,21 +50,46 @@ export default function CapturePage() {
   };
 
   const handleSaveAll = async (skipDupCheck = false) => {
-    if (!skipDupCheck) {
-      const existing = await getAllItems();
-      const found = await findDuplicates(previews, existing);
-      if (found.length > 0) {
-        setDuplicates(found);
-        return;
-      }
-    }
     setSaving(true);
-    for (const item of previews) {
-      await createItem(item);
+    try {
+      if (!skipDupCheck) {
+        const existing = await getAllItems();
+        const found = await findDuplicates(previews, existing);
+        if (found.length > 0) {
+          setSaving(false);
+          setDuplicates(found);
+          return;
+        }
+      }
+      for (const item of previews) {
+        await createItem(item);
+      }
+      setInput("");
+      setPreviews([]);
+      setDuplicates([]);
+    } catch (e) {
+      console.error("Save failed:", e);
+      alert("Failed to save items.");
     }
-    setInput("");
-    setPreviews([]);
-    setDuplicates([]);
+    setSaving(false);
+  };
+
+  const handleQuickSave = async () => {
+    if (!input.trim()) return;
+    setSaving(true);
+    try {
+      const now = new Date().toISOString();
+      await createItem({
+        id: generateId(), type: "note", title: input.trim().slice(0, 80), details: input.trim(),
+        person: "", category: "", status: "later", priority: "low", source: "text",
+        tags: [], relatedPeople: [], relatedTopics: [],
+        createdAt: now, updatedAt: now,
+      });
+      setInput("");
+    } catch (e) {
+      console.error("Quick save failed:", e);
+      alert("Quick save failed.");
+    }
     setSaving(false);
   };
 
@@ -91,6 +117,13 @@ export default function CapturePage() {
             className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {organizing ? "Organizing..." : "Organize"}
+          </button>
+          <button
+            onClick={handleQuickSave}
+            disabled={!input.trim() || saving}
+            className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {saving ? "Saving..." : "Quick Save"}
           </button>
           <button
             onClick={handleClear}
