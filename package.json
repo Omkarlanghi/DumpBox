@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:ollama": "curl -sf http://localhost:11434/api/tags > /dev/null 2>&1 || (echo 'Starting Ollama...' && ollama serve > /tmp/ollama.log 2>&1 & sleep 3 && echo 'Ollama started')",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"

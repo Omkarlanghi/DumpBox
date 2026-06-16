@@ -4,7 +4,6 @@ import { getAllItems } from "../db/itemRepository";
 import { db } from "../db/db";
 import { aiOrganize } from "../ai/aiOrganize";
 import { findDuplicates } from "../utils/duplicate";
-import { generateId } from "../utils/id";
 import { checkDbHealth, writeItemWithFallback } from "../utils/dbHealth";
 import type { DumpBoxItem } from "../types/item";
 import type { DuplicateWarning } from "../utils/duplicate";
@@ -81,17 +80,13 @@ export default function CapturePage() {
     setSaveError(null);
     setSaving(true);
     try {
-      const now = new Date().toISOString();
-      const item: DumpBoxItem = {
-        id: generateId(), type: "note", title: input.trim().slice(0, 80), details: input.trim(),
-        person: "", category: "", status: "later", priority: "low", source: "text",
-        tags: [], relatedPeople: [], relatedTopics: [],
-        createdAt: now, updatedAt: now,
-      };
-      await Promise.race([
-        writeItemWithFallback(item),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 6s")), 6000)),
-      ]);
+      const result = await aiOrganize(input, ollamaUrl, ollamaModel);
+      for (const item of result.items) {
+        await Promise.race([
+          writeItemWithFallback(item),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 6s")), 6000)),
+        ]);
+      }
       setInput("");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
