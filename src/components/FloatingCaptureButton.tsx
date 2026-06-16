@@ -4,6 +4,7 @@ import { db } from "../db/db";
 import { aiOrganize } from "../ai/aiOrganize";
 import { findDuplicates } from "../utils/duplicate";
 import { generateId } from "../utils/id";
+import { writeItemWithFallback } from "../utils/dbHealth";
 import type { DumpBoxItem } from "../types/item";
 import { useNudgeCount } from "./NudgeSystem";
 import ItemCard from "./ItemCard";
@@ -85,15 +86,15 @@ export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureBut
     setSaving(true);
     try {
       const now = new Date().toISOString();
-      const item = {
-        id: generateId(), type: "note" as const, title: input.trim().slice(0, 80), details: input.trim(),
-        person: "", category: "", status: "later" as const, priority: "low" as const, source: "text" as const,
-        tags: [] as string[], relatedPeople: [] as string[], relatedTopics: [] as string[],
+      const item: DumpBoxItem = {
+        id: generateId(), type: "note", title: input.trim().slice(0, 80), details: input.trim(),
+        person: "", category: "", status: "later", priority: "low", source: "text",
+        tags: [], relatedPeople: [], relatedTopics: [],
         createdAt: now, updatedAt: now,
       };
       await Promise.race([
-        db.items.add(item),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out")), 4000)),
+        writeItemWithFallback(item),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 4s")), 4000)),
       ]);
       setInput("");
       setOpen(false);

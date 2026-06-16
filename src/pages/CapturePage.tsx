@@ -5,6 +5,7 @@ import { db } from "../db/db";
 import { aiOrganize } from "../ai/aiOrganize";
 import { findDuplicates } from "../utils/duplicate";
 import { generateId } from "../utils/id";
+import { checkDbHealth, writeItemWithFallback } from "../utils/dbHealth";
 import type { DumpBoxItem } from "../types/item";
 import type { DuplicateWarning } from "../utils/duplicate";
 
@@ -81,23 +82,28 @@ export default function CapturePage() {
     setSaving(true);
     try {
       const now = new Date().toISOString();
-      const item = {
-        id: generateId(), type: "note" as const, title: input.trim().slice(0, 80), details: input.trim(),
-        person: "", category: "", status: "later" as const, priority: "low" as const, source: "text" as const,
-        tags: [] as string[], relatedPeople: [] as string[], relatedTopics: [] as string[],
+      const item: DumpBoxItem = {
+        id: generateId(), type: "note", title: input.trim().slice(0, 80), details: input.trim(),
+        person: "", category: "", status: "later", priority: "low", source: "text",
+        tags: [], relatedPeople: [], relatedTopics: [],
         createdAt: now, updatedAt: now,
       };
       await Promise.race([
-        db.items.add(item),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out")), 4000)),
+        writeItemWithFallback(item),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 4s")), 4000)),
       ]);
       setInput("");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error("Quick save error:", msg);
-      setSaveError("Save failed: " + msg);
+      setSaveError(msg);
     }
     setSaving(false);
+  };
+
+  const handleTestDb = async () => {
+    const r = await checkDbHealth();
+    setSaveError("Test: " + r.message);
   };
 
   const handleClear = () => {
@@ -134,6 +140,12 @@ export default function CapturePage() {
             className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {saving ? "Saving..." : "Quick Save"}
+          </button>
+          <button
+            onClick={handleTestDb}
+            className="px-4 py-2 bg-gray-100 text-gray-600 text-sm font-medium rounded-lg hover:bg-gray-200"
+          >
+            Test DB
           </button>
           <button
             onClick={handleClear}
