@@ -32,20 +32,20 @@ export async function writeItemWithFallback(item: DumpBoxItem): Promise<void> {
   try {
     const request = window.indexedDB.open(dbName, 1);
     await new Promise<void>((resolve, reject) => {
-      let openTimeout = setTimeout(() => reject(new Error("IDB open timed out")), 2000);
+      const openTimeout = setTimeout(() => reject(new Error("IDB open timed out")), 2000);
       request.onerror = () => { clearTimeout(openTimeout); reject(request.error); };
       request.onsuccess = () => {
         clearTimeout(openTimeout);
         const tx = request.result.transaction(storeName, "readwrite");
         const store = tx.objectStore(storeName);
         const addReq = store.add(item);
-        let addTimeout = setTimeout(() => reject(new Error("IDB add timed out")), 2000);
+        const addTimeout = setTimeout(() => reject(new Error("IDB add timed out")), 2000);
         addReq.onsuccess = () => { clearTimeout(addTimeout); resolve(); };
         addReq.onerror = () => { clearTimeout(addTimeout); reject(addReq.error); };
       };
     });
   } catch (rawErr) {
     const msg = rawErr instanceof Error ? rawErr.message : String(rawErr);
-    throw new Error("All storage paths failed - " + msg);
+    throw new Error("All storage paths failed - " + msg, { cause: rawErr });
   }
 }

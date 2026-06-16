@@ -12,6 +12,32 @@ const DEFAULT_SETTINGS: DumpBoxSettings = {
   waitingNudgeAfterDays: 3,
 };
 
+function Section({ title, items }: { title: string; items: DumpBoxItem[] }) {
+  return (
+    <div className="mb-4">
+      <h4 className="text-sm font-semibold text-gray-700 mb-2">{title}</h4>
+      {items.length === 0 ? (
+        <p className="text-xs text-gray-400 ml-2">None</p>
+      ) : (
+        <ul className="space-y-1 ml-2">
+          {items.map((item) => (
+            <li key={item.id} className="text-xs text-gray-600 flex items-start gap-1.5">
+              <span className="text-gray-300 shrink-0">•</span>
+              <span>{item.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function isForgotten(item: DumpBoxItem, days: number): boolean {
+  if (item.status === "done") return false;
+  const ref = item.lastReviewedAt || item.createdAt;
+  return (Date.now() - new Date(ref).getTime()) / (1000 * 60 * 60 * 24) > days;
+}
+
 interface DailyReviewModalProps {
   items: DumpBoxItem[];
   onClose: () => void;
@@ -30,31 +56,11 @@ export default function DailyReviewModal({ items, onClose }: DailyReviewModalPro
   const waitingItems = items.filter((i) => i.status === "waiting");
   const highPriority = items.filter((i) => i.priority === "high" && i.status !== "done");
   const forgottenDays = settings.forgottenAfterDays;
-  const forgottenItems = items.filter(
-    (i) => i.status !== "done" && (Date.now() - new Date(i.lastReviewedAt || i.createdAt).getTime()) / (1000 * 60 * 60 * 24) > forgottenDays
-  );
+  const forgottenItems = items.filter((i) => isForgotten(i, forgottenDays));
   const recentIdeas = items
     .filter((i) => i.type === "idea")
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 5);
-
-  const Section = ({ title, items }: { title: string; items: DumpBoxItem[] }) => (
-    <div className="mb-4">
-      <h4 className="text-sm font-semibold text-gray-700 mb-2">{title}</h4>
-      {items.length === 0 ? (
-        <p className="text-xs text-gray-400 ml-2">None</p>
-      ) : (
-        <ul className="space-y-1 ml-2">
-          {items.map((item) => (
-            <li key={item.id} className="text-xs text-gray-600 flex items-start gap-1.5">
-              <span className="text-gray-300 shrink-0">•</span>
-              <span>{item.title}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">

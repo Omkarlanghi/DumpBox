@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { getAllItems } from "../db/itemRepository";
 import { db } from "../db/db";
 import { aiOrganize } from "../ai/aiOrganize";
@@ -6,7 +6,7 @@ import { findDuplicates } from "../utils/duplicate";
 import { generateId } from "../utils/id";
 import { writeItemWithFallback } from "../utils/dbHealth";
 import type { DumpBoxItem } from "../types/item";
-import { useNudgeCount } from "./NudgeSystem";
+import { useNudgeCount } from "../hooks/useNudgeCount";
 import ItemCard from "./ItemCard";
 
 interface FloatingCaptureButtonProps {
@@ -29,21 +29,18 @@ export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureBut
   const [refreshKey, setRefreshKey] = useState(0);
   const nudgeCount = useNudgeCount(refreshKey);
 
-  useEffect(() => {
-    if (!open) return;
+  const handleOpen = () => {
+    setInput("");
+    setPreviews([]);
+    setDuplicates([]);
+    setOpen(true);
     db.settings.get("settings").then((s) => {
       if (s) {
         setOllamaUrl(s.ollamaBaseUrl);
         setOllamaModel(s.ollamaModel);
       }
     });
-  }, [open]);
-
-  useEffect(() => {
-    setInput("");
-    setPreviews([]);
-    setDuplicates([]);
-  }, [open]);
+  };
 
   const handleOrganize = async () => {
     if (!input.trim()) return;
@@ -131,7 +128,7 @@ export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureBut
       )}
 
       <button
-        onClick={() => setOpen(true)}
+        onClick={handleOpen}
         className="fixed bottom-6 right-6 w-14 h-14 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700 z-30 flex items-center justify-center text-2xl"
       >
         +

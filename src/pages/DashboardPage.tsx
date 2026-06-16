@@ -7,6 +7,26 @@ import DailyReviewModal from "../components/DailyReviewModal";
 
 const FORGOTTEN_DAYS = 7;
 
+function Section({ title, items, empty }: { title: string; items: DumpBoxItem[]; empty: string }) {
+  return (
+    <div className="bg-white border border-gray-200 rounded-lg p-4">
+      <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">{title}</h3>
+      {items.length === 0 ? (
+        <p className="text-sm text-gray-400">{empty}</p>
+      ) : (
+        <ul className="space-y-2">
+          {items.map((item) => (
+            <li key={item.id} className="text-sm text-gray-700 flex items-start gap-2">
+              <span className="text-gray-300 mt-0.5 shrink-0">•</span>
+              <span className="truncate">{item.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const [items, setItems] = useState<DumpBoxItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,24 +58,6 @@ export default function DashboardPage() {
   const recentIdeas = items.filter((i) => i.type === "idea").sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
   const recentNotes = items.filter((i) => i.type === "note" || i.type === "learning").sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
   const recentlyAdded = [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
-
-  const Section = ({ title, items, empty }: { title: string; items: DumpBoxItem[]; empty: string }) => (
-    <div className="bg-white border border-gray-200 rounded-lg p-4">
-      <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">{title}</h3>
-      {items.length === 0 ? (
-        <p className="text-sm text-gray-400">{empty}</p>
-      ) : (
-        <ul className="space-y-2">
-          {items.map((item) => (
-            <li key={item.id} className="text-sm text-gray-700 flex items-start gap-2">
-              <span className="text-gray-300 mt-0.5 shrink-0">•</span>
-              <span className="truncate">{item.title}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
 
   return (
     <div>

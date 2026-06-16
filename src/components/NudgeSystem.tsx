@@ -60,19 +60,6 @@ function shouldShowDailyReview(): boolean {
   }
 }
 
-export function useNudgeCount(refreshKey?: number) {
-  const [count, setCount] = useState(0);
-
-  useEffect(() => {
-    getAllItems().then((items) => {
-      const n = items.filter((i) => isForgotten(i) || isWaitingLong(i) || isReminderDue(i) || (i.status === "today" && i.priority === "high")).length;
-      setCount(n);
-    });
-  }, [refreshKey]);
-
-  return count;
-}
-
 export default function NudgeSystem() {
   const [nudge, setNudge] = useState<Nudge | null>(null);
   const [visible, setVisible] = useState(false);

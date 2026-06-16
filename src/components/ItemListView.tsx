@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getAllItems } from "../db/itemRepository";
 import type { DumpBoxItem, ItemStatus, ItemType } from "../types/item";
 import ListItemCard from "./ListItemCard";
@@ -18,7 +18,25 @@ export default function ItemListView({ title, filter, emptyTitle, emptyDescripti
   const [items, setItems] = useState<DumpBoxItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  useEffect(() => {
+    let cancelled = false;
+    getAllItems().then((all) => {
+      if (cancelled) return;
+      let filtered = all;
+      if (filter.status) {
+        filtered = filtered.filter((i) => i.status === filter.status);
+      }
+      if (filter.type) {
+        filtered = filtered.filter((i) => filter.type!.includes(i.type));
+      }
+      filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      setItems(filtered);
+      setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [filter.status, filter.type]);
+
+  const refresh = useCallback(async () => {
     const all = await getAllItems();
     let filtered = all;
     if (filter.status) {
@@ -29,10 +47,7 @@ export default function ItemListView({ title, filter, emptyTitle, emptyDescripti
     }
     filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     setItems(filtered);
-    setLoading(false);
-  };
-
-  useEffect(() => { load(); }, [filter.status, filter.type?.join(",")]);
+  }, [filter.status, filter.type]);
 
   return (
     <div>
@@ -44,7 +59,7 @@ export default function ItemListView({ title, filter, emptyTitle, emptyDescripti
       ) : (
         <div className="space-y-3">
           {items.map((item) => (
-            <ListItemCard key={item.id} item={item} onUpdate={load} />
+            <ListItemCard key={item.id} item={item} onUpdate={refresh} />
           ))}
         </div>
       )}
