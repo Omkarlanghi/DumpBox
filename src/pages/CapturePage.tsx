@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import ItemCard from "../components/ItemCard";
 import { getAllItems } from "../db/itemRepository";
 import { db } from "../db/db";
-import { aiOrganize } from "../ai/aiOrganize";
+import { aiOrganize, type OrganizeResult } from "../ai/aiOrganize";
+import { mockParser } from "../ai/mockParser";
 import { findDuplicates } from "../utils/duplicate";
 import { checkDbHealth, writeItemWithFallback } from "../utils/dbHealth";
 import type { DumpBoxItem } from "../types/item";
@@ -34,9 +35,20 @@ export default function CapturePage() {
   const handleOrganize = async () => {
     if (!input.trim()) return;
     setOrganizing(true);
-    const result = await aiOrganize(input, ollamaUrl, ollamaModel);
-    setPreviews(result.items);
-    setUsedAi(result.usedAi);
+    try {
+      const result = await Promise.race([
+        aiOrganize(input, ollamaUrl, ollamaModel),
+        new Promise<OrganizeResult>((_, reject) => setTimeout(() => reject(new Error("AI timed out")), 20000)),
+      ]);
+      setPreviews(result.items);
+      setUsedAi(result.usedAi);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.warn("Organize fallback:", msg);
+      const fallback = mockParser(input);
+      setPreviews(fallback);
+      setUsedAi(false);
+    }
     setOrganizing(false);
   };
 

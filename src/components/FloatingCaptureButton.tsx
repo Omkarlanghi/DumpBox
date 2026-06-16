@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { getAllItems } from "../db/itemRepository";
 import { db } from "../db/db";
-import { aiOrganize } from "../ai/aiOrganize";
+import { aiOrganize, type OrganizeResult } from "../ai/aiOrganize";
+import { mockParser } from "../ai/mockParser";
 import { findDuplicates } from "../utils/duplicate";
 import { writeItemWithFallback } from "../utils/dbHealth";
 import type { DumpBoxItem } from "../types/item";
@@ -44,9 +45,19 @@ export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureBut
   const handleOrganize = async () => {
     if (!input.trim()) return;
     setOrganizing(true);
-    const result = await aiOrganize(input, ollamaUrl, ollamaModel);
-    setPreviews(result.items);
-    setUsedAi(result.usedAi);
+    try {
+      const result = await Promise.race([
+        aiOrganize(input, ollamaUrl, ollamaModel),
+        new Promise<OrganizeResult>((_, reject) => setTimeout(() => reject(new Error("AI timed out")), 20000)),
+      ]);
+      setPreviews(result.items);
+      setUsedAi(result.usedAi);
+    } catch (e) {
+      console.warn("Organize fallback:", e);
+      const fallback = mockParser(input);
+      setPreviews(fallback);
+      setUsedAi(false);
+    }
     setOrganizing(false);
   };
 
@@ -81,11 +92,14 @@ export default function FloatingCaptureButton({ onNavigate }: FloatingCaptureBut
     if (!input.trim()) return;
     setSaving(true);
     try {
-      const result = await aiOrganize(input, ollamaUrl, ollamaModel);
+      const result = await Promise.race([
+        aiOrganize(input, ollamaUrl, ollamaModel),
+        new Promise<OrganizeResult>((_, reject) => setTimeout(() => reject(new Error("AI timed out")), 20000)),
+      ]);
       for (const item of result.items) {
         await Promise.race([
           writeItemWithFallback(item),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 6s")), 6000)),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("Save timed out after 6s")), 6000)),
         ]);
       }
       setInput("");
