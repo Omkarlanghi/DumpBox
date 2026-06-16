@@ -79,11 +79,10 @@ export default function NudgeSystem() {
   const [evalKey, setEvalKey] = useState(0);
 
   useEffect(() => {
-    if (!visible) return;
     const handler = () => setEvalKey((k) => k + 1);
     document.addEventListener("visibilitychange", handler);
     return () => document.removeEventListener("visibilitychange", handler);
-  }, [visible]);
+  }, []);
 
   const showNext = useCallback((nudges: Nudge[]) => {
     const dismissed = getDismissed();

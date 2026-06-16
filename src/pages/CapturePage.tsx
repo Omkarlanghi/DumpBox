@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import ItemCard from "../components/ItemCard";
-import { createItem, getAllItems } from "../db/itemRepository";
+import { getAllItems } from "../db/itemRepository";
 import { db } from "../db/db";
 import { aiOrganize } from "../ai/aiOrganize";
 import { findDuplicates } from "../utils/duplicate";
@@ -64,7 +64,7 @@ export default function CapturePage() {
         }
       }
       for (const item of previews) {
-        await createItem(item);
+        await writeItemWithFallback(item);
       }
       setInput("");
       setPreviews([]);
@@ -90,7 +90,7 @@ export default function CapturePage() {
       };
       await Promise.race([
         writeItemWithFallback(item),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 4s")), 4000)),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 6s")), 6000)),
       ]);
       setInput("");
     } catch (e) {
